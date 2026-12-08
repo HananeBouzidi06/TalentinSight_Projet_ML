@@ -58,3 +58,5 @@ TalentInsight-Analytics/
 Les prédictions sont **expérimentales** (petit échantillon) et ne doivent pas être utilisées seules pour prendre des décisions concernant des employés.
 ## Lien du Projet :
 https://talentinsightprojetml.vercel.app/
+## port  :
+http://127.0.0.1:5002
