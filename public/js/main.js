@@ -1,7 +1,62 @@
 // Animations légères, compteurs et formulaires de simulation
 document.addEventListener("DOMContentLoaded", () => {
+  const pre = document.getElementById("ti-preloader");
+  document.body.classList.add("ti-enter");
+
+  const navEntry = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+  const isReload = navEntry
+    ? navEntry.type === "reload"
+    : (performance.navigation && performance.navigation.type === 1);
+
+  const isInternalNav = sessionStorage.getItem("ti_internal_nav") === "1";
+  if (isInternalNav) {
+    sessionStorage.removeItem("ti_internal_nav");
+  }
+
+  const showPreloader = isReload || !isInternalNav;
+
+  const hideNow = () => {
+    if (!pre) return;
+    pre.style.transition = "none";
+    pre.classList.add("done");
+    requestAnimationFrame(() => {
+      pre.style.transition = "";
+    });
+  };
+
+  const hideSmooth = () => {
+    if (pre && !pre.classList.contains("done")) {
+      pre.classList.add("done");
+    }
+  };
+
+  if (!showPreloader) {
+    hideNow();
+  } else {
+    window.addEventListener("load", () => setTimeout(hideSmooth, 750));
+    setTimeout(hideSmooth, 2000);
+  }
+
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.08 });
-  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+  document.querySelectorAll(".reveal").forEach((el, idx) => {
+    el.style.transitionDelay = `${Math.min(idx * 45, 240)}ms`;
+    io.observe(el);
+  });
+
+  document.querySelectorAll(".sidebar nav a[href]").forEach(a => {
+    a.addEventListener("click", ev => {
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("#") || a.target === "_blank" || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      ev.preventDefault();
+      sessionStorage.setItem("ti_internal_nav", "1");
+      document.body.classList.add("ti-leave");
+      setTimeout(() => { window.location.href = href; }, 140);
+    });
+  });
+
+  window.addEventListener("pageshow", () => {
+    document.body.classList.remove("ti-leave");
+  });
 
   document.querySelectorAll("[data-count]").forEach(el => {
     const end = +el.dataset.count, t0 = performance.now();
