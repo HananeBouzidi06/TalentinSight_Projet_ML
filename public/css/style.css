@@ -9,8 +9,7 @@ body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-s
 .sidebar nav a{color:#d5ecdf;text-decoration:none;padding:10px 12px;border-radius:10px;display:flex;gap:10px;transition:.2s}
 .sidebar nav a:hover{background:rgba(255,255,255,.1);transform:translateX(3px)}
 .sidebar nav a.active{background:var(--gl);color:var(--gd);font-weight:600}
-.side-foot{margin-top:auto;font-size:.75rem;opacity:.7}
-.side-credit{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);text-align:center;font-size:.8rem;color:#d5ecdf}
+.side-credit{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);text-align:center;font-size:.8rem;color:#d5ecdf}
 .side-credit b{display:block;margin-top:2px;font-size:.9rem;color:var(--amber)}
 .menu-btn{display:none;position:fixed;top:10px;left:10px;z-index:30;border:0;background:var(--gd);color:#fff;border-radius:10px;font-size:1.3rem;padding:6px 12px}
 .content{margin-left:250px;padding:28px 34px 20px;max-width:1300px}
