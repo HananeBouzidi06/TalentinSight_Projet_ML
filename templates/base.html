@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+<!-- Scène 3D sombre : Employés assis avec ordinateurs portables tournés vers eux -->
+<canvas id="ti-company-3d" aria-hidden="true"></canvas>
+<div class="nav-backdrop" id="ti-backdrop" aria-hidden="true"></div>
+
 <div id="ti-preloader" class="ti-preloader" aria-hidden="true">
   <div class="ti-loader-box">
     <div class="ti-mark">Talent<span>Insight</span></div>
@@ -44,25 +48,511 @@
 <div id="{{ target[1:] }}" class="result-box" aria-live="polite"></div>
 {%- endmacro %}
 
-<button class="menu-btn" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
-<aside class="sidebar">
-  <a class="logo" href="{{ url_for('index') }}"><span class="logo-mark">TI</span><span>TalentInsight<small>Analytics</small></span></a>
-  <nav>
+<button type="button" class="menu-btn" id="ti-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
+<aside class="sidebar" id="ti-sidebar">
+  <a class="logo" href="{{ url_for('index') }}">
+    <span class="logo-mark">TI</span>
+    <span>TalentInsight<small>Analytics</small></span>
+  </a>
+
+  <button type="button" class="team-pulse-chip" id="ti-team-pulse" title="Cliquer pour animer les employés et leurs PCs">
+    <span class="team-dot"></span>
+    <span id="ti-team-status">Équipe sur PC • En ligne</span>
+  </button>
+
+  <nav aria-label="Navigation RH et Machine Learning">
     {% set items = [('index','Dashboard','📊'),('eda','Exploration (EDA)','🔎'),('preprocessing','Preprocessing','🧹'),('regression','Régression salaire','💰'),('classification','Classification attrition','🎯'),('simulation','Simulation RH','🧪'),('apropos','À propos','ℹ️')] %}
     {% for ep, label, ico in items %}
-    <a href="{{ url_for(ep) }}" class="{{ 'active' if active == ep }}"><span>{{ ico }}</span>{{ label }}</a>
+    <a href="{{ url_for(ep) }}" class="{{ 'active' if active == ep }}">
+      <span class="nav-ico">{{ ico }}</span>
+      <span class="nav-txt">{{ label }}</span>
+      <span class="nav-arrow">›</span>
+    </a>
     {% endfor %}
   </nav>
+
   <div class="side-credit">Développé par<b>Hanane Bouzidi</b></div>
 </aside>
-<main class="content">
+
+<main class="content" id="ti-main">
+  <!-- Bloc Logo & Titre interactif -->
+  <div class="brand-stage reveal" id="ti-brand-stage" title="Cliquer pour stimuler l'équipe 3D">
+    <div class="brand-logo-orb" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="34" height="34" fill="none">
+        <circle cx="17" cy="15.5" r="4.8" fill="#E8A33D"/>
+        <path d="M9.5 32c0-4.2 3.3-7.2 7.5-7.2s7.5 3 7.5 7.2" stroke="#DDF3E7" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="11" y="27" width="12" height="7" rx="1.5" fill="#09291b" stroke="#E8A33D" stroke-width="1.6"/>
+        <circle cx="32" cy="16.5" r="4.2" fill="#239B69"/>
+        <path d="M26 32c0-3.5 2.7-6 6-6s6 2.5 6 6" stroke="#E8A33D" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M10 38h28" stroke="#E8A33D" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>
+      </svg>
+    </div>
+    <div class="brand-stage-copy">
+      <div class="brand-stage-top">
+        <span class="brand-badge">PEOPLE • SALAIRES • RÉTENTION</span>
+        <span class="brand-live-tag" id="ti-scene-mode">Employés &amp; Laptops 3D</span>
+      </div>
+      <div class="brand-stage-title">TalentInsight <span class="brand-sub-accent">&amp; Challenge RH</span></div>
+    </div>
+    <button type="button" class="scene-action-btn" id="ti-boost-btn">⚡ Animer l'Équipe</button>
+  </div>
+
   <header class="page-head reveal">
     <h1>{% block h1 %}{% endblock %}</h1>
     <p>{% block lead %}{% endblock %}</p>
   </header>
+
   {% block content %}{% endblock %}
+
   <footer class="foot">TalentInsight Analytics · Prédictions expérimentales à but pédagogique.</footer>
 </main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+(function () {
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var boostEnergy = 0;
+
+  // Menu responsive mobile / tablette
+  var menuBtn = document.getElementById('ti-menu-btn');
+  var backdrop = document.getElementById('ti-backdrop');
+
+  function setNavOpen(open) {
+    document.body.classList.toggle('nav-open', open);
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  if (menuBtn) {
+    menuBtn.addEventListener('click', function () {
+      setNavOpen(!document.body.classList.contains('nav-open'));
+    });
+  }
+  if (backdrop) {
+    backdrop.addEventListener('click', function () {
+      setNavOpen(false);
+    });
+  }
+  document.querySelectorAll('.sidebar nav a').forEach(function (link) {
+    link.addEventListener('click', function () {
+      setNavOpen(false);
+    });
+  });
+
+  // Interactions du bandeau, du badge et des boutons
+  var stage = document.getElementById('ti-brand-stage');
+  var boostBtn = document.getElementById('ti-boost-btn');
+  var pulseChip = document.getElementById('ti-team-pulse');
+  var statusTxt = document.getElementById('ti-team-status');
+  var modeTag = document.getElementById('ti-scene-mode');
+
+  var messages = [
+    ['Équipe sur PC • En ligne', 'Employés & Laptops 3D'],
+    ['Salaires & Régression • Live', 'Focus Rémunération'],
+    ['Rétention & Classification • Actif', 'Radar Attrition'],
+    ['Postes & Laptops • Actifs', 'Énergie Équipe +']
+  ];
+  var msgIdx = 0;
+
+  function triggerCompanyPulse() {
+    boostEnergy = 1.0;
+    msgIdx = (msgIdx + 1) % messages.length;
+    if (statusTxt) statusTxt.textContent = messages[msgIdx][0];
+    if (modeTag) modeTag.textContent = messages[msgIdx][1];
+    if (stage) {
+      stage.classList.remove('is-pulsing');
+      void stage.offsetWidth;
+      stage.classList.add('is-pulsing');
+    }
+  }
+
+  if (boostBtn) {
+    boostBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      triggerCompanyPulse();
+    });
+  }
+  if (stage) stage.addEventListener('click', triggerCompanyPulse);
+  if (pulseChip) pulseChip.addEventListener('click', triggerCompanyPulse);
+
+  if (stage && !reduced) {
+    stage.addEventListener('pointermove', function (e) {
+      var rect = stage.getBoundingClientRect();
+      var x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
+      var y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
+      stage.style.setProperty('--gx', x.toFixed(1) + '%');
+      stage.style.setProperty('--gy', y.toFixed(1) + '%');
+    });
+  }
+
+  document.querySelectorAll('.sidebar nav a, .btn, .team-pulse-chip, .scene-action-btn').forEach(function (el) {
+    el.addEventListener('pointerenter', function () {
+      if (!reduced) boostEnergy = Math.min(1, boostEnergy + 0.16);
+    }, { passive: true });
+  });
+
+  // Scène 3D sombre : employés assis et écrans de PC orientés vers eux
+  var canvas = document.getElementById('ti-company-3d');
+  if (!canvas) return;
+
+  var px = 0.52, py = 0.42;
+  var yaw = 0, pitch = 0;
+  var dragging = false, lastX = 0, lastY = 0;
+  var scrollP = 0;
+
+  window.addEventListener('pointerdown', function (e) {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    boostEnergy = Math.min(1, boostEnergy + 0.35);
+  }, { passive: true });
+
+  window.addEventListener('pointermove', function (e) {
+    px = e.clientX / Math.max(1, window.innerWidth);
+    py = e.clientY / Math.max(1, window.innerHeight);
+    if (dragging) {
+      yaw += (e.clientX - lastX) * 0.0055;
+      pitch = Math.max(-0.24, Math.min(0.24, pitch + (e.clientY - lastY) * 0.003));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    }
+  }, { passive: true });
+
+  window.addEventListener('pointerup', function () {
+    dragging = false;
+  }, { passive: true });
+
+  window.addEventListener('scroll', function () {
+    var maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    scrollP = Math.min(1, Math.max(0, window.scrollY / maxS));
+  }, { passive: true });
+
+  function runDarkCanvas2D() {
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    function resize2D() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize2D();
+    window.addEventListener('resize', resize2D);
+
+    var badges = ['💻', '👩‍💻', '👨‍💻', '💼', '📊', '🎯'];
+    var items = Array.from({ length: 24 }, function (_, i) {
+      return {
+        x: ((i * 29 + 11) % 100) / 100,
+        y: ((i * 43 + 17) % 100) / 100,
+        vy: -0.00014 - (i % 3) * 0.00006,
+        icon: badges[i % badges.length]
+      };
+    });
+
+    function frame2D() {
+      requestAnimationFrame(frame2D);
+      var w = window.innerWidth, h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      var cx = (0.35 + px * 0.4 + Math.sin(yaw) * 0.12) * w;
+      var cy = (0.28 + py * 0.4) * h;
+      var grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(w, h) * 0.68);
+      grad.addColorStop(0, 'rgba(35, 155, 105, 0.25)');
+      grad.addColorStop(0.5, 'rgba(232, 163, 61, 0.15)');
+      grad.addColorStop(1, 'rgba(6, 20, 13, 0.48)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      if (!reduced) {
+        ctx.font = '19px "Segoe UI", sans-serif';
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          it.y = (it.y + it.vy * (1 + boostEnergy * 1.4) + 1) % 1;
+          ctx.globalAlpha = 0.28 + boostEnergy * 0.12;
+          ctx.fillText(it.icon, it.x * w + (px - 0.5) * 20, it.y * h + (py - 0.5) * 16);
+        }
+        ctx.globalAlpha = 1;
+      }
+      boostEnergy = Math.max(0, boostEnergy - 0.025);
+    }
+    requestAnimationFrame(frame2D);
+  }
+
+  if (typeof THREE === 'undefined' || reduced) {
+    runDarkCanvas2D();
+    return;
+  }
+
+  try {
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    var scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x06170f, 0.03);
+
+    var camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 100);
+    camera.position.set(0, 3.2, 11.4);
+    camera.lookAt(0, -0.1, 0);
+
+    scene.add(new THREE.HemisphereLight(0x9ce8c2, 0x06170f, 1.05));
+
+    var keyLight = new THREE.DirectionalLight(0xffe8b8, 1.25);
+    keyLight.position.set(5, 9, 7);
+    scene.add(keyLight);
+
+    var emeraldLight = new THREE.PointLight(0x239b69, 2.4, 24);
+    emeraldLight.position.set(-4.5, 2.8, 4.2);
+    scene.add(emeraldLight);
+
+    var goldLight = new THREE.PointLight(0xe8a33d, 2.2, 24);
+    goldLight.position.set(4.5, 2.6, 3.8);
+    scene.add(goldLight);
+
+    var workspaceGroup = new THREE.Group();
+    scene.add(workspaceGroup);
+
+    var floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.4, 7.4, 0.22, 64),
+      new THREE.MeshStandardMaterial({
+        color: 0x0a2217,
+        roughness: 0.45,
+        metalness: 0.35
+      })
+    );
+    floor.position.y = -2.1;
+    workspaceGroup.add(floor);
+
+    var outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(5.2, 5.36, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0xe8a33d,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.48
+      })
+    );
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = -1.98;
+    workspaceGroup.add(outerRing);
+
+    var innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.35, 2.48, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0x239b69,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.42
+      })
+    );
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = -1.98;
+    workspaceGroup.add(innerRing);
+
+    // PC portable dont l'écran est incliné vers l'employé (z négatif = côté employé)
+    function createLaptopFacingEmployee(screenHex) {
+      var laptop = new THREE.Group();
+
+      var base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.03, 0.38),
+        new THREE.MeshStandardMaterial({ color: 0x1d352a, metalness: 0.55, roughness: 0.3 })
+      );
+      base.position.set(0, 0.015, 0);
+      laptop.add(base);
+
+      // Charnière à l'avant (+z), couvercle rabattu vers l'arrière (-z) face à l'employé
+      var hinge = new THREE.Group();
+      hinge.position.set(0, 0.03, 0.17);
+      hinge.rotation.x = 0.34;
+
+      var lid = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.36, 0.025),
+        new THREE.MeshStandardMaterial({ color: 0x162b21, metalness: 0.5, roughness: 0.35 })
+      );
+      lid.position.set(0, 0.18, 0);
+      hinge.add(lid);
+
+      // Écran lumineux orienté vers -z (vers l'employé assis à z < 0)
+      var screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.5, 0.3),
+        new THREE.MeshBasicMaterial({ color: screenHex, side: THREE.DoubleSide })
+      );
+      screen.position.set(0, 0.18, -0.014);
+      screen.rotation.y = Math.PI;
+      hinge.add(screen);
+
+      laptop.add(hinge);
+      return laptop;
+    }
+
+    // Employé assis sur chaise (z négatif) regardant l'écran et tapant sur le clavier (z positif)
+    function createSeatedEmployeeWithLaptop(jacketHex, hairHex, screenHex) {
+      var unit = new THREE.Group();
+
+      var skinMat = new THREE.MeshStandardMaterial({ color: 0xeab992, roughness: 0.55 });
+      var jacketMat = new THREE.MeshStandardMaterial({ color: jacketHex, roughness: 0.42, metalness: 0.12 });
+      var pantsMat = new THREE.MeshStandardMaterial({ color: 0x111f18, roughness: 0.55 });
+      var hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.65 });
+      var chairMat = new THREE.MeshStandardMaterial({ color: 0x163828, roughness: 0.4, metalness: 0.25 });
+
+      // Chaise
+      var seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.07, 0.5), chairMat);
+      seat.position.set(0, 0.52, -0.25);
+      unit.add(seat);
+
+      var backrest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.54, 0.06), chairMat);
+      backrest.position.set(0, 0.82, -0.48);
+      unit.add(backrest);
+
+      var chairStem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.52, 10), pantsMat);
+      chairStem.position.set(0, 0.26, -0.25);
+      unit.add(chairStem);
+
+      // Cuisses et jambes
+      var thighL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.42), pantsMat);
+      thighL.position.set(-0.13, 0.58, -0.06);
+      var thighR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.42), pantsMat);
+      thighR.position.set(0.13, 0.58, -0.06);
+      unit.add(thighL, thighR);
+
+      var shinL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.52, 10), pantsMat);
+      shinL.position.set(-0.13, 0.28, 0.12);
+      var shinR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.52, 10), pantsMat);
+      shinR.position.set(0.13, 0.28, 0.12);
+      unit.add(shinL, shinR);
+
+      // Buste
+      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.56, 16), jacketMat);
+      torso.position.set(0, 0.92, -0.22);
+      unit.add(torso);
+
+      // Bras tendus vers l'avant (+z) sur le clavier du PC
+      var armL = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.44, 10), jacketMat);
+      armL.position.set(-0.22, 0.86, -0.02);
+      armL.rotation.x = Math.PI * 0.42;
+
+      var armR = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.44, 10), jacketMat);
+      armR.position.set(0.22, 0.86, -0.02);
+      armR.rotation.x = Math.PI * 0.42;
+      unit.add(armL, armR);
+
+      // Tête et cheveux
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 20, 20), skinMat);
+      head.position.set(0, 1.38, -0.18);
+      unit.add(head);
+
+      var hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.172, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62),
+        hairMat
+      );
+      hair.position.set(0, 1.4, -0.2);
+      unit.add(hair);
+
+      // Bureau et PC portable orienté face à l'employé
+      var deskTop = new THREE.Mesh(
+        new THREE.BoxGeometry(1.38, 0.08, 0.78),
+        new THREE.MeshStandardMaterial({ color: 0x122f22, roughness: 0.35, metalness: 0.25 })
+      );
+      deskTop.position.set(0, 0.76, 0.36);
+      unit.add(deskTop);
+
+      var goldEdge = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.02, 0.025),
+        new THREE.MeshBasicMaterial({ color: 0xe8a33d })
+      );
+      goldEdge.position.set(0, 0.8, 0.74);
+      unit.add(goldEdge);
+
+      var laptop = createLaptopFacingEmployee(screenHex);
+      laptop.position.set(0, 0.8, 0.34);
+      unit.add(laptop);
+
+      unit.userData = { armL: armL, armR: armR, head: head, laptop: laptop };
+      return unit;
+    }
+
+    var stations = [];
+    var configs = [
+      { jacket: 0x239b69, hair: 0x1b120d, screen: 0x4be3a2 },
+      { jacket: 0xe8a33d, hair: 0x2b1c14, screen: 0xffcf70 },
+      { jacket: 0x186b46, hair: 0x121212, screen: 0x56ebb0 },
+      { jacket: 0xc98222, hair: 0x382418, screen: 0xffd782 },
+      { jacket: 0x1f8257, hair: 0x171717, screen: 0x4be3a2 },
+      { jacket: 0xd9922b, hair: 0x241711, screen: 0xffcf70 }
+    ];
+
+    for (var i = 0; i < 6; i++) {
+      var angle = (i / 6) * Math.PI * 2;
+      var radius = 4.15;
+      var empStation = createSeatedEmployeeWithLaptop(configs[i].jacket, configs[i].hair, configs[i].screen);
+      empStation.position.set(Math.cos(angle) * radius, -1.98, Math.sin(angle) * radius);
+      empStation.rotation.y = -angle - Math.PI / 2;
+      empStation.userData.phase = i * 1.15;
+      workspaceGroup.add(empStation);
+      stations.push(empStation);
+    }
+
+    var bars = [];
+    for (var b = 0; b < 5; b++) {
+      var bAng = (b / 5) * Math.PI * 2;
+      var h0 = 0.65 + (b % 3) * 0.32;
+      var barMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, h0, 0.26),
+        new THREE.MeshStandardMaterial({
+          color: b % 2 === 0 ? 0x239b69 : 0xe8a33d,
+          emissive: b % 2 === 0 ? 0x0d472e : 0x5e3c09,
+          emissiveIntensity: 0.35,
+          roughness: 0.3
+        })
+      );
+      barMesh.position.set(Math.cos(bAng) * 1.05, -1.98 + h0 / 2, Math.sin(bAng) * 1.05);
+      barMesh.userData = { h0: h0, phase: b * 0.9 };
+      workspaceGroup.add(barMesh);
+      bars.push(barMesh);
+    }
+
+    window.addEventListener('resize', function () {
+      camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    var clock = new THREE.Clock();
+    function animateWorkspace() {
+      requestAnimationFrame(animateWorkspace);
+      var t = clock.getElapsedTime();
+
+      var targetYaw = yaw + (px - 0.5) * 0.72 + t * 0.08;
+      var targetPitch = pitch + (py - 0.5) * 0.2 + scrollP * 0.16;
+
+      workspaceGroup.rotation.y += (targetYaw - workspaceGroup.rotation.y) * 0.05;
+      workspaceGroup.rotation.x += (targetPitch - workspaceGroup.rotation.x) * 0.05;
+      workspaceGroup.position.y = Math.sin(t * 1.0) * 0.05 - scrollP * 0.45;
+
+      for (var i = 0; i < stations.length; i++) {
+        var st = stations[i];
+        var ph = st.userData.phase;
+        var spd = 1 + boostEnergy * 1.7;
+        st.userData.armL.rotation.x = Math.PI * 0.42 + Math.sin(t * 6.5 * spd + ph) * 0.16;
+        st.userData.armR.rotation.x = Math.PI * 0.42 + Math.cos(t * 6.5 * spd + ph) * 0.16;
+        st.userData.head.rotation.y = Math.sin(t * 1.3 + ph) * 0.12;
+      }
+
+      for (var k = 0; k < bars.length; k++) {
+        var bm = bars[k];
+        var sy = 1 + Math.sin(t * 1.8 + bm.userData.phase) * 0.12 + boostEnergy * 0.2;
+        bm.scale.y = sy;
+        bm.position.y = -1.98 + (bm.userData.h0 * sy) / 2;
+      }
+
+      boostEnergy = Math.max(0, boostEnergy - 0.025);
+      renderer.render(scene, camera);
+    }
+    animateWorkspace();
+  } catch (err) {
+    runDarkCanvas2D();
+  }
+})();
+</script>
 </body>
 </html>
